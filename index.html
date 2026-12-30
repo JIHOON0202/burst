@@ -72,7 +72,8 @@ const Z=[0,0,0,0];
 function dist(r){const p=r?o[r-1]:Z,m=cfg.mins[r],t=s[r];let rest=r?10*r+(cfg.levels[r]-1)*3:20+(cfg.levels[r]-1)*3;
  for(let i=0;i<4;i++){const v=Math.trunc(p[i]/100);rest+=v;const lo=cfg.fixed[r]?m[i]:Math.max(m[i],cfg.allowLower?0:v);if(cfg.fixed[r]&&!cfg.allowLower&&lo<v)return false;t[i]=lo;rest-=lo}
  if(rest<0||(cfg.fixed[r]&&rest!==0))return false;
- if(rest){const k=rnd(4);if(k===0&&cfg.prefer>=0){const g=rnd(rest+1);t[cfg.prefer]+=g;rest-=g}
+ if(rest&&cfg.prefer>=0&&rnd(20)){const cap=[2,4,8,16,40][rnd(5)];for(let i=0;i<4;i++)if(i!==cfg.prefer){const g=Math.min(rest,rnd(cap+1));t[i]+=g;rest-=g}t[cfg.prefer]+=rest;rest=0}
+ if(rest){
   let a=rnd(rest+1),b=rnd(rest+1),c=rnd(rest+1),q;if(a>b){q=a;a=b;b=q}if(b>c){q=b;b=c;c=q}if(a>b){q=a;a=b;b=q}
   t[0]+=a;t[1]+=b-a;t[2]+=c-b;t[3]+=rest-c}
  for(let i=0;i<4;i++)t[i]=t[i]*100+p[i]%100;return true}
@@ -91,6 +92,8 @@ function gen(r,S,want,f){const b=bud(r,S);if(b*100+200+1000*(r+1)!==want)return;
  const full=a=>al(a[0],S,b)+al(a[1],S,b)+al(a[2],S,b)+al(a[3],S,b)===b*100+200;
  const fit=(x,i)=>{const v=Math.trunc(x/100);return fx?v===m[i]:v>=m[i]};
  const L=[0,1,2,3].map(i=>c.filter(x=>fit(x,i)));
+ if(cfg.prefer>=0){const p=cfg.prefer,[i,j,k]=[0,1,2,3].filter(n=>n!==p),cut=n=>{if(L[n].length>220){capped=true;L[n].length=220}return L[n]},A=cut(i),B=cut(j),C=cut(k);
+  for(const x of A)for(const y of B){if(x+y>S)break;for(const z of C){const v=S-x-y-z;if(v<0)break;if(ok[v]&&fit(v,p)){const a=[0,0,0,0];a[i]=x;a[j]=y;a[k]=z;a[p]=v;if(full(a))f(a)}}}return}
  const cost=L[3].length*L[0].length*L[1].length;
  if(cost<6e7){for(const d of L[3])for(const x of L[0]){if(x+d>S)break;for(const y of L[1]){const z=S-d-x-y;if(z<0)break;if(ok[z]&&fit(z,2)){const a=[x,y,z,d];if(full(a))f(a)}}}}
  else{capped=true;for(let n=0;n<3e7;n++){const d=L[3][rnd(L[3].length)],x=L[0][rnd(L[0].length)],y=L[1][rnd(L[1].length)],z=S-d-x-y;if(z>=0&&ok[z]&&fit(z,2)){const a=[x,y,z,d];if(full(a))f(a)}}}}
@@ -99,9 +102,10 @@ const low=(a,p)=>{if(cfg.allowLower)return true;for(let i=0;i<4;i++)if(Math.trun
 const T=[null,null,null,null,new Map],idx=new Map,tmp=[0,0,0,0];let direct=0;const counts=[0,0,0,0,0];
 for(let r=4;r>=1;r--){T[r]=new Map;if(cfg.quick&&r<4)continue;for(const S of Sr[r]){const b=bud(r,S),want=b*100+200+1000*(r+1);
   if(r===4?want!==G:!T[r+1].has(want+add(r+1)))continue;
-  const list=[];let seen=0;const push=e=>{seen++;if(list.length<40000)list.push(e);else{capped=true;const j=rnd(seen);if(j<40000)list[j]=e}};gen(r,S,want,a=>{
+  const list=[];let seen=0;const byP=(a,b)=>b[0][cfg.prefer]-a[0][cfg.prefer];const push=e=>{seen++;if(cfg.prefer>=0){list.push(e);if(list.length>=80000){capped=true;list.sort(byP);list.length=40000}return}if(list.length<40000)list.push(e);else{capped=true;const j=rnd(seen);if(j<40000)list[j]=e}};gen(r,S,want,a=>{
    if(r===4){push([a,null]);return}
    calc(r,a,tmp);const g=idx.get((want+add(r+1))+'/'+key(tmp));if(!g)return;for(const q of g)if(low(q[0],tmp)){push([a,q]);break}});
+  if(cfg.prefer>=0)list.sort(byP);
   if(list.length){T[r].set(S,list);counts[r]+=list.length;for(const e of list){const k=S+'/'+key(e[0]);const g=idx.get(k);if(g){if(g.length<200)g.push(e)}else idx.set(k,[e])}}}}
 let open=0,bySum={};for(const [S,g] of T[4]){bySum[S]=g.length}for(let r=4;r>=1;r--)for(const [S,g] of T[r]){let full=true;for(const x of Sr[r-1])if(bud(r-1,x)*100+200+1000*r+add(r)!==S&&bud(r-1,x)*100+200+1000*r-4+add(r)<S)full=full&&!(S<bud(r-1,x)*100+200+1000*r+add(r));if(!full||r===1)open+=g.length}
 res.counts=counts;res.bySum=bySum;res.open=open;res.proven=!cfg.quick&&!capped&&!open;
@@ -120,19 +124,22 @@ function aim(r){const R=r-1,p=R?o[R-1]:Z,m=cfg.mins[R];let N=R?10*R+(cfg.levels[
  const lo=[0,0,0,0];let sl=0;for(let i=0;i<4;i++){const v=Math.trunc(p[i]/100);lo[i]=cfg.fixed[R]?m[i]:Math.max(m[i],cfg.allowLower?0:v);if(cfg.fixed[R]&&!cfg.allowLower&&m[i]<v)return;sl+=lo[i]}
  if(sl>N||(cfg.fixed[R]&&sl!==N))return;samples++;
  for(let i=0;i<4;i++){const f=p[i]%100;for(const c of B[i])c.length=0;const hi=lo[i]+N-sl;for(let n=lo[i];n<=hi;n++)B[i][al(n*100+f,S,b)%100].push(n)}
- for(const g of lists){const n=Math.min(g.length,400),off=g.length>n?rnd(g.length):0;
+ for(const g of lists){const n=Math.min(g.length,400),off=g.length>n&&!(cfg.prefer>=0&&rnd(3))?rnd(g.length):0;
   for(let z=0;z<n;z++){const e=g[(off+z)%g.length],a=e[0],b0=B[0][a[0]%100],b1=B[1][a[1]%100],b2=B[2][a[2]%100],b3=B[3][a[3]%100];if(!b0.length||!b1.length||!b2.length||!b3.length)continue;
    for(const x of b0)for(const y of b1){const w=N-x-y;if(w<lo[2]+lo[3])break;for(const v of b2){const u=w-v;if(u<lo[3])break;if(!b3.includes(u))continue;
     const t=s[R];t[0]=x*100+p[0]%100;t[1]=y*100+p[1]%100;t[2]=v*100+p[2]%100;t[3]=u*100+p[3]%100;
     const tt=calc(R,t,o[R]);if(tt+add(r)!==a[0]+a[1]+a[2]+a[3]||!low(a,o[R]))continue;
     let q=e;for(let k=r;k<5;k++){put4(k,q[0]);calc(k,s[k],o[k]);q=q[1]}hit()}}}}}
+// everything into the preferred stat, ignoring the decimals
+function pure(){if(cfg.prefer<0)return null;for(let r=0;r<5;r++){const p=r?o[r-1]:Z,m=cfg.mins[r],t=s[r];let rest=(r?10*r:20)+(cfg.levels[r]-1)*3;for(let i=0;i<4;i++){const v=Math.trunc(p[i]/100);rest+=v;t[i]=cfg.fixed[r]?m[i]:Math.max(m[i],cfg.allowLower?0:v);rest-=t[i]}if(rest<0||(cfg.fixed[r]&&rest))return null;t[cfg.prefer]+=rest;for(let i=0;i<4;i++)t[i]=t[i]*100+p[i]%100;calc(r,t,o[r])}
+ return Object.assign(snap(o[4].reduce((a,b)=>a+b,0)+5000),{pure:true})}
 function step(ms){const end=Date.now()+ms;do{
  if(T[1].size)aim(1);if(!dist(0))continue;calc(0,s[0],o[0]);aim(2);
  if(!dist(1))continue;calc(1,s[1],o[1]);aim(3);
  for(let j=0;j<4;j++){if(!dist(2))break;calc(2,s[2],o[2]);aim(4);
   if(!hits&&near<G-1)for(let m=0;m<4;m++){if(!dist(3))break;calc(3,s[3],o[3]);if(!dist(4))continue;const t=calc(4,s[4],o[4]);if(t>near&&t<=G){near=t;nearSol=snap(t)}}}
  }while(Date.now()<end);return{hits,samples,near,nearSol,keep}}
-return{info:res,step}}
+return{info:res,step,pure}}
 // level plans near-uniform for blank rounds, cheapest first
 function levelPlans(goal,levels,quests,limit){const free=[0,1,2,3,4].filter(i=>levels[i]==null),out=[];
  const F=Math.fround;const can=L=>{let reach=[2000],c=0,q=0;for(let r=0;r<5;r++){c+=L[r];q+=2*quests[r];const n=new Set;for(const t of reach){const S=t+(L[r]-1)*300;const b=Math.max(0,Math.trunc(F(F(F(F(F(S)/100)/12)+F(q/4))+F(F(c-85*(r+1))/4))));for(let l=0;l<=4;l++)n.add(b*100+200+1000*(r+1)-l)}reach=[...n]}return reach};
@@ -152,9 +159,9 @@ async function runJob(c,post,isStopped){
   post({type:'progress',levels:plans[i],n:i+1,of:plans.length,quick,looked});await new Promise(r=>setTimeout(r));if(isStopped()){post({type:'fail',why:'stop',near});return}
   const s=makeSolver({...c,levels:plans[i],quick},c.seed+i);totals=s.info.totals;if(!s.step)continue;
   if(!quick&&s.info.proven){impossible++;continue}
-  const end=Date.now()+(quick?(plans.length===1?2500:700):(plans.length===1?30000:5000));let r,stopAt=0;
-  do{r=s.step(80);if(r.nearSol&&(!near||r.nearSol.total>near.total))near=r.nearSol;if(r.hits&&!stopAt)stopAt=Date.now()+1200;await new Promise(z=>setTimeout(z));if(isStopped())break}while(stopAt?Date.now()<stopAt:Date.now()<end);
-  looked+=r.samples;if(r.hits){post({type:'done',list:r.keep,ms:Date.now()-t0});return}
+  const end=Date.now()+(quick?(plans.length===1?2500:700):(plans.length===1?30000:5000));let r,stopAt=0,top=null;const hard=Date.now()+(quick?9000:20000);
+  do{r=s.step(80);if(r.nearSol&&(!near||r.nearSol.total>near.total))near=r.nearSol;if(r.hits){const b=r.keep[0].score;if(!stopAt)stopAt=Date.now()+(c.prefer<0?1200:4000);else if(c.prefer>=0&&b>top)stopAt=Math.min(hard,Math.max(stopAt,Date.now()+3000));top=b}await new Promise(z=>setTimeout(z));if(isStopped())break}while(stopAt?Date.now()<stopAt:Date.now()<end);
+  looked+=r.samples;if(r.hits){post({type:'done',list:r.keep,pure:s.pure(),ms:Date.now()-t0});return}
   if(isStopped()){post({type:'fail',why:'stop',near});return}}
  post({type:'fail',why:impossible===plans.length?'impossible':'none',near,totals,free})}
 
@@ -185,7 +192,7 @@ function drawRes(){
  const k=list[pick];if(!k){$('res').innerHTML='';return}
  $('res').className='';const row=(h,f,c='')=>`<tr class="${c}"><th scope="row">${h}</th>${R.map(f).join('')}</tr>`,td=(x,c='')=>`<td class="${c}">${x}</td>`,sum=a=>a.reduce((x,y)=>x+y,0);
  const start=r=>r?sum(k.o[r-1].map(w))+10*r:20;
- $('res').innerHTML=`<div id="alts">${list.length>1?'<span>다른 배분</span>'+list.map((_,i)=>`<button class="btn" data-a="${i}" aria-pressed="${i===pick}">${i+1}</button>`).join(''):''}<button class="btn" id="copy">표 복사</button></div>
+ $('res').innerHTML=`<div id="alts">${list.length>1?'<span>다른 배분</span>'+list.map((_,i)=>`<button class="btn" data-a="${i}" aria-pressed="${i===pick}">${_.pure?`전부 몰기 (${f2(_.total)})`:i+1}</button>`).join(''):''}<button class="btn" id="copy">표 복사</button></div>
  <table><thead><tr><th></th>${R.map(r=>`<th scope="col">${r}→${r+1}환</th>`).join('')}</tr></thead><tbody>`+
   row('시작 스탯',r=>td(start(r)))+row('환생 레벨',r=>td(k.levels[r]),'put')+NAMES.map((n,i)=>row(n,r=>td(w(k.s[r][i]),r&&w(k.s[r][i])<w(k.o[r-1][i])?'warn':''),'put')).join('')+
   row('퀘스트',r=>td(k.quests[r]))+row('총 스탯',r=>td(sum(k.s[r].map(w))))+`<tr class="sec"><th colspan="6">환생 후</th></tr>`+
@@ -204,9 +211,10 @@ function run(){
  stop();$('unlock').hidden=true;const c=read();if(typeof c==='string'){list=[];drawRes();say(c,true);return}
  list=[];pick=0;drawRes();say(`합계 ${c.goal}.00이 되는 배분을 찾고 있습니다…`);$('go').textContent='멈추기';
  let dead=false;const on=d=>{if(dead)return;
-  if(d.type==='progress'){say(`합계 ${c.goal}.00을 찾는 중입니다. 레벨 ${d.levels.join(' / ')} 확인 중(${d.n}/${d.of})${d.quick?'':', 더 자세히'}`);return}
+  if(d.type==='progress'){say(`합계 ${c.goal}.00을 찾는 중입니다. 레벨 ${d.levels.join(' / ')} 확인 중(${d.n}/${d.of})${d.quick?'':', 더 자세히'}${c.prefer>=0?`. ${NAMES[c.prefer]} 쪽을 최대한 채우느라 10~20초쯤 걸립니다`:''}`);return}
   stop();
-  if(d.type==='done'){list=d.list;drawRes();const low=list[0].s.some((a,r)=>r&&a.some((x,i)=>w(x)<w(list[0].o[r-1][i])));say(`5환 직후 합계가 ${c.goal}.00이 되는 배분을 찾았습니다.${low?' 빨간 숫자는 계승 포인트보다 낮은 값입니다.':''}`);return}
+  if(d.type==='done'){list=d.list;if(d.pure&&d.pure.total!==c.goal*100)list.push(d.pure);drawRes();const low=list[0].s.some((a,r)=>r&&a.some((x,i)=>w(x)<w(list[0].o[r-1][i])));const k=list[0],n=NAMES[c.prefer],ex=R.map(r=>NAMES.reduce((s,_,i)=>s+(i===c.prefer?0:w(k.s[r][i])-Math.max(c.mins[r][i],r&&!c.allowLower?w(k.o[r-1][i]):0)),0));
+   say(`5환 직후 합계가 ${c.goal}.00이 되는 배분을 찾았습니다.${n?` 합계의 소수점을 맞추려고 ${n} 말고 다른 스탯에 더 넣은 점수는 차수별로 ${ex.join(' / ')}입니다.${d.pure&&d.pure.total<c.goal*100?` 이것도 싫다면 ‘전부 몰기’를 고르세요. 합계는 ${f2(d.pure.total)}입니다.`:''}`:''}${low?' 빨간 숫자는 계승 포인트보다 낮은 값입니다.':''}`);return}
   if(d.why==='level'){if(d.free)say(`이 퀘스트 수와 레벨 조건에서는 합계가 약 ${f2(d.min)}~${f2(d.max)} 사이만 가능합니다. 목표나 퀘스트 수를 바꿔주세요.`,true);else{say(`입력한 레벨이면 5환 직후 합계는 최대 ${f2(d.lo)}입니다. ${d.lo/100>c.goal?`${c.goal}에 맞추려면 레벨을 낮춰야 합니다.`:`${c.goal}에 맞추려면 레벨이나 퀘스트를 올려야 합니다.`}`,true);$('unlock').hidden=false}return}
   if(d.near){list=[d.near];drawRes()}
   const over=d.totals&&R.find(r=>c.mins[r].reduce((a,b)=>a+b,0)>d.totals[r]);
