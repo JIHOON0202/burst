@@ -1,0 +1,234 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>환포 자동계산기</title>
+<meta name="claude:search" content="스톤에이지 환생 포인트(환포) 역산 계산기. 목표 합계 193, 172, 160 또는 원하는 숫자를 고르고 차수별 체력, 완력, 건강, 순발의 최소값을 넣으면 1환부터 5환까지의 스탯 배분을 자동으로 찾아 표로 보여준다. 노란 머리띠와 큰 숫자 버튼이 있는 한국어 도구. StoneAge rebirth stat planner.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17110d);--ink:light-dark(#2a1a10,#f8efe4);--soft:light-dark(#6a5546,#c9b6a5);--sun:#ffcb2e;--line:light-dark(#dccfc3,#4a3a2e);--cell:light-dark(#fff,#231a14);--zone:light-dark(#fff4cc,#2b2012);--hot:light-dark(#c22f1c,#ff8a70);--teal:light-dark(#0b6b75,#6fd3dc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all}
+h1,h2,.num{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
+.band{padding:24px max(16px,calc((100vw - 1040px)/2))}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.btn{border:2px solid var(--ink);background:var(--cell);border-radius:10px;padding:6px 16px;font-weight:700}
+input[type=number],input[type=text],select{min-height:44px;border:1.5px solid var(--line);border-radius:8px;background:var(--cell);padding:4px 8px}
+input::placeholder{color:var(--soft);opacity:.75}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--sun);color:#2a1a10}header h1{font-size:clamp(32px,6vw,46px)}header p{margin:8px 0 18px;max-width:60ch}
+#goals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#goals button,#goals label{border:2.5px solid #2a1a10;border-radius:14px;background:#fff;color:#2a1a10;padding:10px 6px;text-align:center;font-size:clamp(30px,7vw,52px)}
+#goals [aria-pressed=true],#goals label.on{background:#2a1a10;color:#ffcb2e}
+#goals label{display:flex;flex-direction:column;justify-content:center;font:500 13px/1.3 "Noto Sans KR",sans-serif}
+#goals input{width:100%;border:0;background:transparent;text-align:center;font:400 clamp(20px,5vw,32px)/1.1 Jua,sans-serif;color:inherit;padding:0;min-height:40px}
+</style>
+<header class="band"><h1>환포 자동계산기</h1><p>목표 합계를 고르고 차수별 최소 스탯을 넣으면, 5환 직후 합계가 목표와 정확히 맞는 배분을 찾아줍니다.</p>
+<div id="goals" role="group" aria-label="5환 환생 직후 목표 합계"><button class="num" data-g="193">193</button><button class="num" data-g="172">172</button><button class="num" data-g="160">160</button><label id="cl">직접 입력<input id="custom" type="number" inputmode="numeric" min="82" max="194" placeholder="숫자"></label></div></header>
+<style>
+main h2{font-size:26px;margin-bottom:6px}.help{color:var(--soft);margin:0 0 14px;max-width:68ch;font-size:15px}
+.grid{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed;margin:0 -4px;width:calc(100% + 8px)}
+.grid th:first-child{width:clamp(50px,14vw,130px);text-align:left}.grid th{font-weight:500;font-size:14px;line-height:1.25;padding:2px}
+.grid thead th{font-weight:700}.grid td{padding:0;text-align:center}
+.grid input[type=number]{width:100%;text-align:center;padding:4px 0;appearance:textfield;-moz-appearance:textfield}.grid input::-webkit-inner-spin-button{display:none}
+.grid td.fx input[type=number]{background:var(--zone);border-color:var(--ink);font-weight:700}
+.chk{display:flex;align-items:center;justify-content:center;min-height:44px}.chk input,.opt input[type=checkbox]{width:22px;height:22px;accent-color:var(--teal)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.quick{background:var(--zone);border-radius:12px;padding:12px}.quick input{width:84px}
+.opt{display:inline-flex;gap:8px;align-items:center;min-height:44px}
+#go{background:var(--hot);border-color:var(--hot);color:light-dark(#fff,#2a1a10);font-size:19px;padding:10px 30px}
+</style>
+<main><section class="band"><h2>내 조건</h2><p class="help">칸에 넣은 숫자는 <b>최소값</b>입니다(350 초과라면 351). 레벨을 비우면 목표에 맞는 레벨도 자동으로 정합니다. 이미 찍은 차수는 ‘고정’을 켜면 적은 스탯 그대로 계산합니다.</p>
+<table class="grid" id="cond"></table>
+<div class="row quick"><span>한 번에 넣기</span><select id="qs" aria-label="스탯"></select><input id="qv" type="number" inputmode="numeric" min="0" max="600" placeholder="숫자" aria-label="최소값"><span>이상,</span><select id="qr" aria-label="시작 차수"></select><button class="btn" id="qa">넣기</button></div>
+<div class="row"><label class="opt">남는 스탯 <select id="prefer"><option value="-1">고르게 나누기</option><option value="0">체력에 몰기</option><option value="1">완력에 몰기</option><option value="2">건강에 몰기</option><option value="3">순발에 몰기</option></select></label>
+<label class="opt"><input type="checkbox" id="low">계승 포인트보다 낮은 숫자도 허용(권장 안 함)</label></div>
+<div class="row"><button class="btn" id="go">자동 계산</button><button class="btn" id="clear">조건 비우기</button></div></section>
+<style>
+#out{background:var(--zone)}#msg{margin:0 0 14px;max-width:70ch}#msg.bad{color:var(--hot);font-weight:700}
+#res table{width:100%;table-layout:fixed;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#res th,#res td{padding:7px 2px;text-align:center;border-bottom:1px solid var(--line);font-size:clamp(13px,3.4vw,16px)}#res th:first-child{width:clamp(56px,16vw,150px);text-align:left;font-weight:500}
+#res .put td{font:400 clamp(19px,5vw,27px)/1.2 Jua,sans-serif;background:var(--cell)}#res .put td.warn{color:var(--hot)}
+#res .sum td,#res .sum th{border:0;font-weight:700;padding-top:12px}#res .sum td:last-child{font:400 clamp(16px,4.4vw,34px)/1 Jua,sans-serif;color:var(--hot)}
+#res .sec th{color:var(--teal);font-weight:700;padding-top:16px}
+#res.old table{opacity:.4}#alts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;align-items:center}#alts button{min-width:44px;padding:4px 10px}#alts [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+footer{font-size:14px;color:var(--soft)}footer p{margin:0 0 6px;max-width:75ch}footer b{color:var(--ink)}
+</style>
+<section class="band" id="out"><h2>찾은 배분</h2><p id="msg" role="status">원하는 최소값을 넣고 ‘자동 계산’을 눌러주세요.</p><button class="btn" id="unlock" hidden>레벨을 비우고 다시 계산</button><div id="res"></div></section></main>
+<footer class="band"><p><b>계승 스탯</b> = 버림(스탯합÷12 + 누적 퀘스트×2÷4 + (누적 레벨 − 85×차수)÷4) × 해당 스탯÷스탯합 + 0.5</p><p>SABurst 환포계산기와 같은 공식을 씁니다. 소수점까지 맞춘 배분이라 스탯, 레벨, 퀘스트가 하나라도 달라지면 합계가 바뀝니다. 환생 전에 사이트 계산기에 한 번 더 넣어 확인하세요.</p></footer>
+<script>
+function makeSolver(cfg,seed){
+// cfg:{goal,levels[5],quests[5],mins[5][4],fixed[5],allowLower,prefer(-1..3)} ; units: hundredths; order 체력 완력 건강 순발
+const F=Math.fround,G=cfg.goal*100;let rs=(seed*2654435761)>>>0||1;
+const rnd=n=>{rs^=rs<<13;rs>>>=0;rs^=rs>>>17;rs^=rs<<5;rs>>>=0;return Math.floor(rs/4294967296*n)};
+const cl=[],cq=[];cfg.levels.reduce((a,l,i)=>cl[i]=a+l,0);cfg.quests.reduce((a,q,i)=>cq[i]=a+2*q,0);
+const bud=(r,S)=>Math.max(0,Math.trunc(F(F(F(F(F(S)/100)/12)+F(cq[r]/4))+F(F(cl[r]-85*(r+1))/4))));
+const al=(s,S,b)=>Math.trunc(F(100*F(F(F(F(s)/F(S))*F(b))+.5)));
+const calc=(r,s,o)=>{const S=s[0]+s[1]+s[2]+s[3],b=bud(r,S);let t=1000*(r+1);for(let i=0;i<4;i++)t+=o[i]=al(s[i],S,b);return t};
+const add=r=>(cfg.levels[r]-1)*300;
+const s=[0,1,2,3,4].map(()=>[0,0,0,0]),o=[0,1,2,3,4].map(()=>[0,0,0,0]);
+const Z=[0,0,0,0];
+// fill s[r] from previous result; returns false when conditions cannot be met
+function dist(r){const p=r?o[r-1]:Z,m=cfg.mins[r],t=s[r];let rest=r?10*r+(cfg.levels[r]-1)*3:20+(cfg.levels[r]-1)*3;
+ for(let i=0;i<4;i++){const v=Math.trunc(p[i]/100);rest+=v;const lo=cfg.fixed[r]?m[i]:Math.max(m[i],cfg.allowLower?0:v);if(cfg.fixed[r]&&!cfg.allowLower&&lo<v)return false;t[i]=lo;rest-=lo}
+ if(rest<0||(cfg.fixed[r]&&rest!==0))return false;
+ if(rest){const k=rnd(4);if(k===0&&cfg.prefer>=0){const g=rnd(rest+1);t[cfg.prefer]+=g;rest-=g}
+  let a=rnd(rest+1),b=rnd(rest+1),c=rnd(rest+1),q;if(a>b){q=a;a=b;b=q}if(b>c){q=b;b=c;c=q}if(a>b){q=a;a=b;b=q}
+  t[0]+=a;t[1]+=b-a;t[2]+=c-b;t[3]+=rest-c}
+ for(let i=0;i<4;i++)t[i]=t[i]*100+p[i]%100;return true}
+// totals reachable after each round (loss from four floors is 0..4 hundredths)
+let reach=[2000];const Sr=[];for(let r=0;r<5;r++){const S=[...new Set(reach.map(t=>t+add(r)))];Sr[r]=S;const n=new Set;for(const x of S){const b=bud(r,x);for(let l=0;l<=4;l++)n.add(b*100+200+1000*(r+1)-l)}reach=[...n]}
+const maxTotal=Math.max(...reach),minTotal=Math.min(...reach);
+const res={totals:Sr.map(x=>Math.floor(Math.max(...x)/100)),maxTotal,minTotal,feasible:reach.includes(G),proven:false};
+if(!res.feasible)return{info:res};
+const key=a=>(((a[0]%100)*100+a[1]%100)*100+a[2]%100)*100+a[3]%100;
+let capped=false;
+function gen(r,S,want,f){const b=bud(r,S);if(b*100+200+1000*(r+1)!==want)return;
+ const m=cfg.mins[r],fx=cfg.fixed[r],ok=new Uint8Array(S+1),c=[];
+ for(let x=1;x<=S;x++)if(al(x,S,b)>=b*100*x/S+50-.004){ok[x]=1;c.push(x)}
+ // every inherited stat is at least 0.50, so an exact zero needs an entry below the inherited value
+ if(cfg.allowLower){ok[0]=1;c.unshift(0)}
+ const full=a=>al(a[0],S,b)+al(a[1],S,b)+al(a[2],S,b)+al(a[3],S,b)===b*100+200;
+ const fit=(x,i)=>{const v=Math.trunc(x/100);return fx?v===m[i]:v>=m[i]};
+ const L=[0,1,2,3].map(i=>c.filter(x=>fit(x,i)));
+ const cost=L[3].length*L[0].length*L[1].length;
+ if(cost<6e7){for(const d of L[3])for(const x of L[0]){if(x+d>S)break;for(const y of L[1]){const z=S-d-x-y;if(z<0)break;if(ok[z]&&fit(z,2)){const a=[x,y,z,d];if(full(a))f(a)}}}}
+ else{capped=true;for(let n=0;n<3e7;n++){const d=L[3][rnd(L[3].length)],x=L[0][rnd(L[0].length)],y=L[1][rnd(L[1].length)],z=S-d-x-y;if(z>=0&&ok[z]&&fit(z,2)){const a=[x,y,z,d];if(full(a))f(a)}}}}
+const low=(a,p)=>{if(cfg.allowLower)return true;for(let i=0;i<4;i++)if(Math.trunc(a[i]/100)<Math.trunc(p[i]/100))return false;return true};
+// T[r]: stat sets at round r that lose nothing to rounding from there to the goal, grouped by their sum
+const T=[null,null,null,null,new Map],idx=new Map,tmp=[0,0,0,0];let direct=0;const counts=[0,0,0,0,0];
+for(let r=4;r>=1;r--){T[r]=new Map;if(cfg.quick&&r<4)continue;for(const S of Sr[r]){const b=bud(r,S),want=b*100+200+1000*(r+1);
+  if(r===4?want!==G:!T[r+1].has(want+add(r+1)))continue;
+  const list=[];let seen=0;const push=e=>{seen++;if(list.length<40000)list.push(e);else{capped=true;const j=rnd(seen);if(j<40000)list[j]=e}};gen(r,S,want,a=>{
+   if(r===4){push([a,null]);return}
+   calc(r,a,tmp);const g=idx.get((want+add(r+1))+'/'+key(tmp));if(!g)return;for(const q of g)if(low(q[0],tmp)){push([a,q]);break}});
+  if(list.length){T[r].set(S,list);counts[r]+=list.length;for(const e of list){const k=S+'/'+key(e[0]);const g=idx.get(k);if(g){if(g.length<200)g.push(e)}else idx.set(k,[e])}}}}
+let open=0,bySum={};for(const [S,g] of T[4]){bySum[S]=g.length}for(let r=4;r>=1;r--)for(const [S,g] of T[r]){let full=true;for(const x of Sr[r-1])if(bud(r-1,x)*100+200+1000*r+add(r)!==S&&bud(r-1,x)*100+200+1000*r-4+add(r)<S)full=full&&!(S<bud(r-1,x)*100+200+1000*r+add(r));if(!full||r===1)open+=g.length}
+res.counts=counts;res.bySum=bySum;res.open=open;res.proven=!cfg.quick&&!capped&&!open;
+let samples=0,near=0,nearSol=null,hits=0,keep=[];
+const snap=t=>({total:t,s:s.map(a=>a.slice()),o:o.map(a=>a.slice()),levels:cfg.levels.slice(),quests:cfg.quests.slice()});
+const lack=()=>{let x=0;for(let r=1;r<5;r++)for(let i=0;i<4;i++)x+=Math.max(0,Math.trunc(o[r-1][i]/100)-Math.trunc(s[r][i]/100));return x};
+const score=()=>{let x=cfg.allowLower?-1e8*lack():0;if(cfg.prefer<0){for(let r=0;r<5;r++)x-=Math.max(...s[r])-Math.min(...s[r])}else for(let r=0;r<5;r++)x+=s[r][cfg.prefer];return x};
+function hit(){const t=calc(4,s[4],o[4]);if(t!==G)return;hits++;const sc=score();if(keep.length>=8&&sc<=keep[7].score)return;const id=s.slice(0,4).join('|');const e=keep.findIndex(k=>k.id===id);if(e>=0){if(keep[e].score>=sc)return;keep.splice(e,1)}keep.push(Object.assign(snap(t),{score:sc,id}));keep.sort((a,b)=>b.score-a.score);keep.length=Math.min(8,keep.length)}
+const put4=(r,a)=>{for(let i=0;i<4;i++)s[r][i]=a[i]};
+// round r-1 is solved so that its result carries exactly the decimals a target of round r needs
+const B=[0,1,2,3].map(()=>Array.from({length:100},()=>[]));
+function aim(r){const R=r-1,p=R?o[R-1]:Z,m=cfg.mins[R];let N=R?10*R+(cfg.levels[R]-1)*3:20+(cfg.levels[R]-1)*3,fr=0;
+ for(let i=0;i<4;i++){N+=Math.trunc(p[i]/100);fr+=p[i]%100}
+ const S=N*100+fr,b=bud(R,S),top=b*100+200+1000*(R+1)+add(r);const lists=[];for(let l=0;l<=4;l++){const g=T[r].get(top-l);if(g)lists.push(g)}
+ if(!lists.length)return;
+ const lo=[0,0,0,0];let sl=0;for(let i=0;i<4;i++){const v=Math.trunc(p[i]/100);lo[i]=cfg.fixed[R]?m[i]:Math.max(m[i],cfg.allowLower?0:v);if(cfg.fixed[R]&&!cfg.allowLower&&m[i]<v)return;sl+=lo[i]}
+ if(sl>N||(cfg.fixed[R]&&sl!==N))return;samples++;
+ for(let i=0;i<4;i++){const f=p[i]%100;for(const c of B[i])c.length=0;const hi=lo[i]+N-sl;for(let n=lo[i];n<=hi;n++)B[i][al(n*100+f,S,b)%100].push(n)}
+ for(const g of lists){const n=Math.min(g.length,400),off=g.length>n?rnd(g.length):0;
+  for(let z=0;z<n;z++){const e=g[(off+z)%g.length],a=e[0],b0=B[0][a[0]%100],b1=B[1][a[1]%100],b2=B[2][a[2]%100],b3=B[3][a[3]%100];if(!b0.length||!b1.length||!b2.length||!b3.length)continue;
+   for(const x of b0)for(const y of b1){const w=N-x-y;if(w<lo[2]+lo[3])break;for(const v of b2){const u=w-v;if(u<lo[3])break;if(!b3.includes(u))continue;
+    const t=s[R];t[0]=x*100+p[0]%100;t[1]=y*100+p[1]%100;t[2]=v*100+p[2]%100;t[3]=u*100+p[3]%100;
+    const tt=calc(R,t,o[R]);if(tt+add(r)!==a[0]+a[1]+a[2]+a[3]||!low(a,o[R]))continue;
+    let q=e;for(let k=r;k<5;k++){put4(k,q[0]);calc(k,s[k],o[k]);q=q[1]}hit()}}}}}
+function step(ms){const end=Date.now()+ms;do{
+ if(T[1].size)aim(1);if(!dist(0))continue;calc(0,s[0],o[0]);aim(2);
+ if(!dist(1))continue;calc(1,s[1],o[1]);aim(3);
+ for(let j=0;j<4;j++){if(!dist(2))break;calc(2,s[2],o[2]);aim(4);
+  if(!hits&&near<G-1)for(let m=0;m<4;m++){if(!dist(3))break;calc(3,s[3],o[3]);if(!dist(4))continue;const t=calc(4,s[4],o[4]);if(t>near&&t<=G){near=t;nearSol=snap(t)}}}
+ }while(Date.now()<end);return{hits,samples,near,nearSol,keep}}
+return{info:res,step}}
+// level plans near-uniform for blank rounds, cheapest first
+function levelPlans(goal,levels,quests,limit){const free=[0,1,2,3,4].filter(i=>levels[i]==null),out=[];
+ const F=Math.fround;const can=L=>{let reach=[2000],c=0,q=0;for(let r=0;r<5;r++){c+=L[r];q+=2*quests[r];const n=new Set;for(const t of reach){const S=t+(L[r]-1)*300;const b=Math.max(0,Math.trunc(F(F(F(F(F(S)/100)/12)+F(q/4))+F(F(c-85*(r+1))/4))));for(let l=0;l<=4;l++)n.add(b*100+200+1000*(r+1)-l)}reach=[...n]}return reach};
+ if(!free.length)return{plans:can(levels).includes(goal*100)?[levels.slice()]:[],lo:Math.max(...can(levels))};
+ const mk=(b,mask)=>{const L=levels.slice();free.forEach((r,i)=>L[r]=b+(mask>>i&1));return L};
+ for(let b=80;b<=140;b++)for(let mask=0;mask<(1<<free.length)-(b<140?1:0);mask++){if(b===140&&mask)break;const L=mk(b,mask);if(can(L).includes(goal*100))out.push(L)}
+ out.sort((a,b)=>a.reduce((x,y)=>x+y)-b.reduce((x,y)=>x+y));
+ return{plans:out.slice(0,limit||40),min:Math.max(...can(mk(80,0))),max:Math.max(...can(mk(140,0)))}}
+
+// runs in a worker: try each level plan briefly, then thoroughly; keep going a moment after the first hit for variety
+async function runJob(c,post,isStopped){
+ const P=levelPlans(c.goal,c.levels,c.quests,16),free=c.levels.some(l=>l==null);
+ if(!P.plans.length){post({type:'fail',why:'level',free,lo:P.lo,min:P.min,max:P.max});return}
+ const plans=P.plans;let near=null,impossible=0,totals=null,looked=0;const t0=Date.now();
+ for(const quick of [true,false])for(let i=0;i<plans.length;i++){
+  if(Date.now()-t0>75000)break;
+  post({type:'progress',levels:plans[i],n:i+1,of:plans.length,quick,looked});await new Promise(r=>setTimeout(r));if(isStopped()){post({type:'fail',why:'stop',near});return}
+  const s=makeSolver({...c,levels:plans[i],quick},c.seed+i);totals=s.info.totals;if(!s.step)continue;
+  if(!quick&&s.info.proven){impossible++;continue}
+  const end=Date.now()+(quick?(plans.length===1?2500:700):(plans.length===1?30000:5000));let r,stopAt=0;
+  do{r=s.step(80);if(r.nearSol&&(!near||r.nearSol.total>near.total))near=r.nearSol;if(r.hits&&!stopAt)stopAt=Date.now()+1200;await new Promise(z=>setTimeout(z));if(isStopped())break}while(stopAt?Date.now()<stopAt:Date.now()<end);
+  looked+=r.samples;if(r.hits){post({type:'done',list:r.keep,ms:Date.now()-t0});return}
+  if(isStopped()){post({type:'fail',why:'stop',near});return}}
+ post({type:'fail',why:impossible===plans.length?'impossible':'none',near,totals,free})}
+
+{
+const $=i=>document.getElementById(i),NAMES=['체력','완력','건강','순발'],R=[0,1,2,3,4],KEY='hwanpo-auto-v1';
+const blank=()=>R.map(()=>['','','','']);
+const fresh=()=>({goal:193,custom:'',levels:{},quests:['10','10','10','10','10'],mins:blank(),fixed:R.map(()=>false),prefer:-1,low:false});
+let st=fresh(),list=[],pick=0,job=null,seed=1;
+const lv=()=>st.levels[st.goal]||(st.levels[st.goal]=['','','','','']);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch{}};
+const f2=x=>(x/100).toFixed(2),w=x=>Math.trunc(x/100);
+$('qs').innerHTML=NAMES.map((n,i)=>`<option value="${i}"${i===3?' selected':''}>${n}</option>`).join('');
+$('qr').innerHTML=R.map(r=>`<option value="${r}"${r===2?' selected':''}>${r}→${r+1}환부터</option>`).join('');
+function drawCond(){
+ document.querySelectorAll('#goals button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===st.goal));
+ const cu=![193,172,160].includes(st.goal);$('cl').className=cu?'on':'';if(document.activeElement!==$('custom'))$('custom').value=st.custom;
+ $('prefer').value=st.prefer;$('low').checked=st.low;
+ const row=(h,f)=>`<tr><th scope="row">${h}</th>${R.map(r=>f(r)).join('')}</tr>`;
+ const inp=(k,r,i,v,ph,max,label)=>`<input type="number" inputmode="numeric" min="0" max="${max}" id="${k}${r}${i}" data-k="${k}" data-r="${r}" data-i="${i}" value="${v}" placeholder="${ph}" aria-label="${r}→${r+1}환 ${label}">`;
+ $('cond').innerHTML=`<thead><tr><th></th>${R.map(r=>`<th scope="col">${r}→${r+1}환</th>`).join('')}</tr></thead><tbody>`+
+  row('환생 레벨',r=>`<td>${inp('lv',r,0,lv()[r],'자동',140,'환생 전 레벨')}</td>`)+
+  row('퀘스트',r=>`<td>${inp('q',r,0,st.quests[r],'0',10,'환포 퀘스트 수')}</td>`)+
+  NAMES.map((n,i)=>row(n,r=>`<td class="${st.fixed[r]?'fx':''}">${inp('m',r,i,st.mins[r][i],'0',600,n+' 최소')}</td>`)).join('')+
+  row('고정',r=>`<td><label class="chk"><input type="checkbox" id="fx${r}" data-k="fx" data-r="${r}" ${st.fixed[r]?'checked':''} aria-label="${r}→${r+1}환 스탯 고정"></label></td>`)+'</tbody>'}
+function dirty(){save();if(list.length){$('res').classList.add('old');say('조건이 바뀌었습니다. ‘자동 계산’을 다시 눌러주세요.')}}
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+function drawRes(){
+ const k=list[pick];if(!k){$('res').innerHTML='';return}
+ $('res').className='';const row=(h,f,c='')=>`<tr class="${c}"><th scope="row">${h}</th>${R.map(f).join('')}</tr>`,td=(x,c='')=>`<td class="${c}">${x}</td>`,sum=a=>a.reduce((x,y)=>x+y,0);
+ const start=r=>r?sum(k.o[r-1].map(w))+10*r:20;
+ $('res').innerHTML=`<div id="alts">${list.length>1?'<span>다른 배분</span>'+list.map((_,i)=>`<button class="btn" data-a="${i}" aria-pressed="${i===pick}">${i+1}</button>`).join(''):''}<button class="btn" id="copy">표 복사</button></div>
+ <table><thead><tr><th></th>${R.map(r=>`<th scope="col">${r}→${r+1}환</th>`).join('')}</tr></thead><tbody>`+
+  row('시작 스탯',r=>td(start(r)))+row('환생 레벨',r=>td(k.levels[r]),'put')+NAMES.map((n,i)=>row(n,r=>td(w(k.s[r][i]),r&&w(k.s[r][i])<w(k.o[r-1][i])?'warn':''),'put')).join('')+
+  row('퀘스트',r=>td(k.quests[r]))+row('총 스탯',r=>td(sum(k.s[r].map(w))))+`<tr class="sec"><th colspan="6">환생 후</th></tr>`+
+  NAMES.map((n,i)=>row('계승 '+n,r=>td(f2(k.o[r][i])))).join('')+row('자유 포인트',r=>td(10*(r+1)))+row('직후 합계',r=>td(f2(sum(k.o[r])+1000*(r+1))),'sum')+'</tbody></table>'}
+function stop(){if(job){job.kill();job=null}$('go').textContent='자동 계산'}
+function read(){
+ const L=lv().map(v=>v===''?null:+v),q=st.quests.map(v=>+v||0),m=st.mins.map(a=>a.map(v=>+v||0));
+ for(const r of R){if(L[r]!==null&&(L[r]<80||L[r]>140||L[r]%1))return`${r}→${r+1}환 레벨은 80~140 사이의 정수로 넣어주세요.`;if(q[r]<0||q[r]>10||q[r]%1)return`${r}→${r+1}환 퀘스트는 0~10개로 넣어주세요.`;if(m[r].some(v=>v<0||v%1))return`${r}→${r+1}환 스탯은 0 이상의 정수로 넣어주세요.`}
+ const s=m[0].reduce((a,b)=>a+b,0);
+ if(st.fixed[0]){const l=(s-20)/3+1;if(L[0]===null){if(l%1||l<80||l>140)return`0→1환 고정 스탯의 합이 ${s}인데, 이 합에 맞는 80~140레벨이 없습니다. 스탯을 확인해주세요.`;L[0]=l}
+  else if(s!==20+(L[0]-1)*3)return`0→1환은 ${L[0]}레벨이면 스탯 합이 ${20+(L[0]-1)*3}이어야 하는데, 고정한 값의 합은 ${s}입니다.`}
+ else if(L[0]!==null&&s>20+(L[0]-1)*3)return`0→1환 최소값의 합 ${s}이 ${L[0]}레벨의 총 스탯 ${20+(L[0]-1)*3}보다 큽니다.`;
+ if(!(st.goal>=82&&st.goal<=194)||st.goal%1)return'목표 합계는 82~194 사이의 정수로 넣어주세요.';
+ return{goal:st.goal,levels:L,quests:q,mins:m,fixed:st.fixed.slice(),allowLower:st.low,prefer:+st.prefer,seed:seed++}}
+function run(){
+ stop();$('unlock').hidden=true;const c=read();if(typeof c==='string'){list=[];drawRes();say(c,true);return}
+ list=[];pick=0;drawRes();say(`합계 ${c.goal}.00이 되는 배분을 찾고 있습니다…`);$('go').textContent='멈추기';
+ let dead=false;const on=d=>{if(dead)return;
+  if(d.type==='progress'){say(`합계 ${c.goal}.00을 찾는 중입니다. 레벨 ${d.levels.join(' / ')} 확인 중(${d.n}/${d.of})${d.quick?'':', 더 자세히'}`);return}
+  stop();
+  if(d.type==='done'){list=d.list;drawRes();const low=list[0].s.some((a,r)=>r&&a.some((x,i)=>w(x)<w(list[0].o[r-1][i])));say(`5환 직후 합계가 ${c.goal}.00이 되는 배분을 찾았습니다.${low?' 빨간 숫자는 계승 포인트보다 낮은 값입니다.':''}`);return}
+  if(d.why==='level'){if(d.free)say(`이 퀘스트 수와 레벨 조건에서는 합계가 약 ${f2(d.min)}~${f2(d.max)} 사이만 가능합니다. 목표나 퀘스트 수를 바꿔주세요.`,true);else{say(`입력한 레벨이면 5환 직후 합계는 최대 ${f2(d.lo)}입니다. ${d.lo/100>c.goal?`${c.goal}에 맞추려면 레벨을 낮춰야 합니다.`:`${c.goal}에 맞추려면 레벨이나 퀘스트를 올려야 합니다.`}`,true);$('unlock').hidden=false}return}
+  if(d.near){list=[d.near];drawRes()}
+  const over=d.totals&&R.find(r=>c.mins[r].reduce((a,b)=>a+b,0)>d.totals[r]);
+  if(d.why==='stop')say(d.near?`멈췄습니다. 지금까지 가장 가까운 합계는 ${f2(d.near.total)}입니다.`:'멈췄습니다.');
+  else if(over!==undefined&&d.totals)say(`${over}→${over+1}환 최소값의 합이 너무 큽니다. 그때 쓸 수 있는 스탯은 최대 ${d.totals[over]}입니다.`,true);
+  else say((d.why==='impossible'?`이 조건으로는 정확히 ${c.goal}.00을 만들 수 없습니다.`:`정해진 시간 안에 ${c.goal}.00을 찾지 못했습니다.`)+(d.near?` 아래는 가장 가까운 ${f2(d.near.total)}입니다.`:'')+' 최소값을 조금 낮추거나 고정을 풀어보세요.',true)};
+ try{const u=URL.createObjectURL(new Blob([[makeSolver,levelPlans,runJob].map(f=>f.toString()).join('\n')+'\nonmessage=e=>runJob(e.data,postMessage,()=>false)'],{type:'text/javascript'})),wk=new Worker(u);
+  wk.onmessage=e=>on(e.data);wk.onerror=()=>{if(!dead){wk.terminate();runJob(c,on,()=>dead)}};wk.postMessage(c);job={kill(){dead=true;wk.terminate();URL.revokeObjectURL(u)}}}
+ catch{job={kill(){dead=true}};runJob(c,on,()=>dead)}}
+function goal(g){st.goal=g;lv();drawCond();save();run()}
+$('goals').onclick=e=>{const b=e.target.closest('[data-g]');if(b)goal(+b.dataset.g)};
+$('custom').onchange=e=>{st.custom=e.target.value;if(st.custom!=='')goal(+st.custom)};
+$('cond').oninput=e=>{const d=e.target.dataset,r=+d.r;if(d.k==='lv')lv()[r]=e.target.value;else if(d.k==='q')st.quests[r]=e.target.value;else if(d.k==='m')st.mins[r][d.i]=e.target.value;else if(d.k==='fx'){st.fixed[r]=e.target.checked;for(let i=0;i<4;i++)$('m'+r+i).parentNode.className=e.target.checked?'fx':''}dirty()};
+$('cond').onkeydown=e=>{if(e.key==='Enter')run()};
+$('qa').onclick=()=>{const i=+$('qs').value;for(let r=+$('qr').value;r<5;r++)if(!st.fixed[r])st.mins[r][i]=$('qv').value;drawCond();dirty()};
+$('prefer').onchange=e=>{st.prefer=+e.target.value;dirty()};$('low').onchange=e=>{st.low=e.target.checked;dirty()};
+$('go').onclick=()=>{if(job){stop();say('멈췄습니다.')}else run()};
+$('clear').onclick=()=>{stop();st.mins=blank();st.fixed=R.map(()=>false);st.levels={};st.quests=R.map(()=>'10');drawCond();list=[];drawRes();save();$('unlock').hidden=true;say('조건을 비웠습니다. 원하는 최소값을 넣고 ‘자동 계산’을 눌러주세요.')};
+$('unlock').onclick=()=>{st.levels[st.goal]=['','','','',''];drawCond();save();run()};
+$('res').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.a){pick=+b.dataset.a;drawRes();return}
+ const t=[...$('res').querySelectorAll('tr')].map(r=>[...r.cells].map(c=>c.textContent).join('\t')).join('\n');try{await navigator.clipboard.writeText(t);b.textContent='복사했습니다'}catch{b.textContent='복사하지 못했습니다'}};
+function start(d){try{const s=d&&d.st||JSON.parse(localStorage.getItem(KEY));if(s&&s.mins&&s.levels)st=Object.assign(fresh(),s)}catch{}drawCond();if(st.mins.some(a=>a.some(v=>v!=='')))run()}
+const hot=window.claude?.hot;hot?.snapshot(()=>({st}));if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script></body></html>
